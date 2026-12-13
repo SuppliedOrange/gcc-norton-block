@@ -6,9 +6,9 @@
     Command line tool with one job: hide the Norton offer from GIGABYTE
     Control Center (GCC) Available Updates. Two methods are provided. Each
     can be enabled, disabled, and checked on its own, and both can be active
-    at the same time. Method 1 (OEM Gate) is recommended and is the default.
+    at the same time. Method 1 (OEM Gate) is the default.
 
-    Method 1 - OEM Gate (recommended, default):
+    Method 1 - OEM Gate (default):
       Sets HKLM\SOFTWARE\Norton\oem-suite success = 1 (REG_DWORD) in both
       registry views. Gigabyte's own CheckNortonOemSupport() in
       MB_Update_Lib.dll suppresses the Norton offer when this equals 1.
@@ -1491,7 +1491,7 @@ function Show-InteractiveMenu {
         Write-Host '  Hide the Norton offer in GIGABYTE Control Center'
         Write-Host '============================================================'
         Write-Host ''
-        Write-Host "  Method 1 - OEM Gate (recommended) .... $oemGateDisplayState"
+        Write-Host "  Method 1 - OEM Gate (default) ........ $oemGateDisplayState"
         Write-Host "  Method 2 - Fake Version .............. $fakeVersionDisplayState"
         Write-Host ''
         Write-Host '  [1] Enable Method 1 - OEM Gate'

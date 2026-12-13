@@ -41,7 +41,7 @@ You may see this menu, type the appropriate number to activate that menu command
   Hide the Norton offer in GIGABYTE Control Center
 ============================================================
 
-  Method 1 - OEM Gate (recommended) .... ACTIVE
+  Method 1 - OEM Gate (default) ........ ACTIVE
   Method 2 - Fake Version .............. inactive
 
   [1] Enable Method 1 - OEM Gate
@@ -85,8 +85,7 @@ gcc-norton-block help                   Full help
 ```
 
 `<method>` is `oem` or `fake`. The methods are independent, so both can be
-active at the same time. Method 1 (OEM Gate) is recommended and is the
-default. Examples:
+active at the same time. Method 1 (OEM Gate) is the default. Examples:
 
 ```powershell
 gcc-norton-block enable fake          # Method 2 (Fake Version)
@@ -107,7 +106,7 @@ You can run this through remote execution as well like so:
 
 ## How each method works
 
-### 1. OEM Gate (recommended default)
+### 1. OEM Gate (default)
 
 Sets `HKLM\SOFTWARE\Norton\oem-suite` value `success` to integer `1`
 (`REG_DWORD`) in both the 64-bit and 32-bit registry views.
