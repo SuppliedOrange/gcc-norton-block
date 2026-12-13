@@ -1,0 +1,4 @@
+*.bak
+*.bak-*
+GCCUpdate.txt.bak-*
+*.log
