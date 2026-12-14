@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Blocks the Norton and Google Chrome offers in GIGABYTE Control Center.
 
@@ -39,16 +39,20 @@
       gcc-norton-block                         Menu (interactive terminal) or block Norton via OEM Gate (non-interactive)
       gcc-norton-block block                   Block Norton via the OEM Gate (default)
       gcc-norton-block block -Restart          Block, then restart GCC with a fresh check
-      gcc-norton-block enable <block>          Enable norton, fake, or chrome
-      gcc-norton-block disable <block>         Disable norton, fake, or chrome
+      gcc-norton-block enable <block>          Enable one block
+      gcc-norton-block disable <block>         Disable one block
       gcc-norton-block unblock                 Disable all blocks
       gcc-norton-block status [block]          Show block state (no admin needed)
       gcc-norton-block restart                 Block Norton via OEM Gate, then restart GCC
       gcc-norton-block help                    Show full help
 
-      <block> is one of: norton (OEM Gate), fake (Norton Fake Version),
-      chrome (Google Chrome Fake Version). Aliases: oem/gate for norton,
-      version for fake, google for chrome.
+      <block> names the product and the technique:
+        norton-oem    Norton via the OEM Gate (the default block)
+        norton-fake   Norton via the Fake Version trick
+        chrome-fake   Google Chrome via the Fake Version trick
+
+      Shorter spellings still work: norton/oem for norton-oem, fake for
+      norton-fake, chrome/google for chrome-fake.
 
     Run without downloading anything (opens the menu in a terminal):
       irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1 | iex
@@ -74,12 +78,13 @@
     non-interactive run defaults to "block".
 
 .PARAMETER SecondAction
-    Optional method word (oem, fake, chrome, both) or "--restart" after the command,
-    for example: gcc-norton-block enable fake
+    Optional block name after the command: norton-oem, norton-fake, chrome-fake,
+    or both. Also accepts --restart. For example: gcc-norton-block enable norton-fake
 
 .PARAMETER Method
-    Which method to enable, disable, or check: OemGate (default for enable),
-    FakeVersion, GoogleChrome, or Both (default for disable, unblock, and status).
+    Which block to enable, disable, or check: OemGate (Norton OEM Gate, default
+    for enable), FakeVersion (Norton Fake Version), GoogleChrome (Chrome Fake
+    Version), or Both (default for disable, unblock, and status).
 
 .PARAMETER Restart
     With enable/block: stop GCC if running, move GCCUpdate.txt aside, and
@@ -114,15 +119,15 @@
     Interactive menu in a terminal, otherwise blocks the Norton offer.
 
 .EXAMPLE
-    .\gcc-norton-block.ps1 enable fake
+    .\gcc-norton-block.ps1 enable norton-fake
 
-    Enables Method 2 (Fake Version). Method 1 is left untouched, so both
-    methods can be active at the same time.
+    Blocks Norton with the Fake Version trick. The OEM Gate is left untouched,
+    so both Norton techniques can be active at the same time.
 
 .EXAMPLE
-    .\gcc-norton-block.ps1 disable oem
+    .\gcc-norton-block.ps1 disable norton-oem
 
-    Disables only the OEM Gate method, leaving any other method untouched.
+    Removes only the OEM Gate, leaving any other block untouched.
 
 .EXAMPLE
     .\gcc-norton-block.ps1 status
@@ -304,12 +309,15 @@ function Show-Usage {
     Write-Host 'Usage:'
     Write-Host '  gcc-norton-block                          Menu, or block Norton (OEM Gate) when non-interactive'
     Write-Host '  gcc-norton-block block [-Restart]         Block Norton via the OEM Gate'
-    Write-Host '  gcc-norton-block enable <block>           Enable norton, fake, or chrome'
-    Write-Host '  gcc-norton-block disable <block>          Disable norton, fake, or chrome'
+    Write-Host '  gcc-norton-block enable <block>           Enable one block'
+    Write-Host '  gcc-norton-block disable <block>          Disable one block'
     Write-Host '  gcc-norton-block unblock                  Disable all blocks'
     Write-Host '  gcc-norton-block status [block]           Show block state (no admin needed)'
     Write-Host '  gcc-norton-block restart                  Block Norton (OEM Gate), then restart GCC'
     Write-Host '  gcc-norton-block help                     Show full help'
+    Write-Host ''
+    Write-Host 'Blocks: norton-oem, norton-fake, chrome-fake'
+    Write-Host 'Shorter aliases: norton/oem (OEM Gate), fake (Norton Fake Version), chrome (Chrome Fake Version)'
     Write-Host ''
     Write-Host 'Run "Get-Help .\gcc-norton-block.ps1 -Full" for details and examples.'
 }
@@ -1365,6 +1373,40 @@ function Disable-SingleGateMethod {
 
 <#
 .SYNOPSIS
+    Describes which offers a method selection blocks, for user-facing messages.
+.PARAMETER MethodName
+    OemGate, FakeVersion, GoogleChrome, or Both.
+.RETURNS
+    A sentence subject such as "The Norton offer".
+.EXAMPLE
+    Get-BlockedOfferDescription -MethodName 'GoogleChrome'
+#>
+function Get-BlockedOfferDescription {
+
+    param(
+        [string]$MethodName
+    )
+
+    $concreteMethodNames = @(Expand-MethodSelection -MethodName $MethodName)
+
+    $mentionsNorton = $concreteMethodNames -contains 'OemGate' -or $concreteMethodNames -contains 'FakeVersion'
+    $mentionsGoogleChrome = $concreteMethodNames -contains 'GoogleChrome'
+
+    if ($mentionsNorton -and $mentionsGoogleChrome) {
+
+        return 'The Norton and Google Chrome offers'
+    }
+
+    if ($mentionsGoogleChrome) {
+
+        return 'The Google Chrome offer'
+    }
+
+    return 'The Norton offer'
+}
+
+<#
+.SYNOPSIS
     Enables a method selection in both registry views. Methods are
     independent: enabling one method never touches the other, so several
     methods can be active at the same time if the user enables them.
@@ -1492,7 +1534,7 @@ function Show-MethodStatus {
         Write-Host "Saved GCCUpdate.txt still mentions Norton: $cacheMentionsNorton"
 
         if ($cacheMentionsNorton -and $allMethodsActive) {
-            Write-Host 'The saved list is stale (from before the method was applied). Run: gcc-norton-block restart' -ForegroundColor Yellow
+            Write-Host 'The saved list is stale (from before the block was applied). Run: gcc-norton-block restart' -ForegroundColor Yellow
         }
     }
     else {
@@ -1825,15 +1867,15 @@ $methodFromSecondAction = $null
 if ($normalizedSecondAction -in @('restart', 'clearcache', 'clear-cache')) {
     $restartGigabyteControlCenter = $true
 }
-elseif ($normalizedSecondAction -in @('oem', 'oemgate', 'oem-gate', 'gate', 'norton')) {
+elseif ($normalizedSecondAction -in @('norton-oem', 'nortonoem', 'norton', 'oem', 'oemgate', 'oem-gate', 'gate')) {
     $secondActionWasMethod = $true
     $methodFromSecondAction = 'OemGate'
 }
-elseif ($normalizedSecondAction -in @('fake', 'fakeversion', 'fake-version', 'version')) {
+elseif ($normalizedSecondAction -in @('norton-fake', 'nortonfake', 'fake', 'fakeversion', 'fake-version', 'version')) {
     $secondActionWasMethod = $true
     $methodFromSecondAction = 'FakeVersion'
 }
-elseif ($normalizedSecondAction -in @('chrome', 'googlechrome', 'google-chrome', 'google')) {
+elseif ($normalizedSecondAction -in @('chrome-fake', 'chromefake', 'chrome', 'googlechrome', 'google-chrome', 'google')) {
     $secondActionWasMethod = $true
     $methodFromSecondAction = 'GoogleChrome'
 }
@@ -1953,7 +1995,7 @@ try {
     }
     elseif ($normalizedAction -eq 'status') {
 
-        Write-Host 'Block method state:'
+        Write-Host 'Block state:'
         $allRequestedMethodsActive = Show-MethodStatus -MethodName $Method -InstallPath $installPath
 
         if (-not $allRequestedMethodsActive) {
@@ -1984,7 +2026,7 @@ try {
         Enable-GateMethod -MethodName $Method
 
         Write-Host ''
-        Write-Host 'Method state now:'
+        Write-Host 'Block state now:'
         $null = Show-MethodStatus -MethodName $Method -InstallPath $installPath
 
         if ($restartGigabyteControlCenter) {
@@ -1993,11 +2035,11 @@ try {
         }
         elseif ($null -ne (Get-Process -Name 'GCC' -ErrorAction SilentlyContinue)) {
 
-            Write-Warning 'GIGABYTE Control Center is already running. It keeps showing the update list it fetched when it started, so the Norton offer may still be visible. Restart it, or run: gcc-norton-block restart'
+            Write-Warning 'GIGABYTE Control Center is already running. It keeps showing the update list it fetched when it started, so the blocked offer may still be visible. Restart it, or run: gcc-norton-block restart'
         }
         else {
 
-            Write-Host 'Done. Norton will not appear on the next GIGABYTE Control Center update check.'
+            Write-Host "Done. $(Get-BlockedOfferDescription -MethodName $Method) will not appear on the next GIGABYTE Control Center update check."
         }
     }
     elseif ($normalizedAction -eq 'disable') {
@@ -2005,7 +2047,7 @@ try {
         Disable-GateMethod -MethodName $Method
 
         Write-Host ''
-        Write-Host 'Method state now:'
+        Write-Host 'Block state now:'
         $null = Show-MethodStatus -MethodName $Method -InstallPath $installPath
 
         if ($restartGigabyteControlCenter) {

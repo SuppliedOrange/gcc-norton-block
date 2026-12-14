@@ -9,8 +9,10 @@ GIGABYTE Control Center (GCC) shows "Norton Internet Security (NIS)" at the top 
 of writing). It is not a driver. It is a paid antivirus trial pushed through the
 same update catalog as your drivers and BIOS.
 
+Also blocks "Google Chrome" when served as a driver update.
+
 `gcc-norton-block` is one self-contained PowerShell script with an interactive
-menu and direct commands. Pick a method, enable or disable it, check
+menu and direct commands. Pick a block, enable or disable it, check
 its state. It does not block gigabyte.com, edit driver catalogs, or touch other
 updates. It only modifies your registry values, which is specified below.
 
@@ -28,7 +30,7 @@ Install `gcc-norton-block.ps1` and run it. Grant admin access through UAC.
 
 ## What to run
 
-You may enable/disable blocking methods. 
+You may enable/disable blocks. 
 
 + Norton via **OEM Gate** fully removes GCC from recommending Norton updates to you at all.
 + Norton via **Fake Version** sets Norton version to 99.9 so it'll assume it's always up to date.
@@ -39,7 +41,7 @@ You may see this menu, type the appropriate number to activate that menu command
 ```text
 ============================================================
   GCC Norton Block
-  Hide the Norton offer in GIGABYTE Control Center
+  Hide Norton and Chrome offers in GIGABYTE Control Center
 ============================================================
 
   Norton (OEM Gate)............. ACTIVE
@@ -77,38 +79,40 @@ See this stackoverflow post for more information: https://stackoverflow.com/ques
 ## One-line commands
 
 ```text
-gcc-norton-block                        Menu, or block OEM Gate when non-interactive
-gcc-norton-block block [-Restart]       Enable the OEM Gate method
-gcc-norton-block enable <block>         Enable norton, fake, or chrome
-gcc-norton-block disable <block>        Disable norton, fake, or chrome
+gcc-norton-block                        Menu, or block Norton (OEM Gate) when non-interactive
+gcc-norton-block block [-Restart]       Block Norton via the OEM Gate
+gcc-norton-block enable <block>         Enable norton-oem, norton-fake, or chrome-fake
+gcc-norton-block disable <block>        Disable norton-oem, norton-fake, or chrome-fake
 gcc-norton-block unblock                Disable all blocks
 gcc-norton-block status [block]         Show block state, no admin needed (alias: verify)
-gcc-norton-block restart                Enable OEM, then restart GCC
+gcc-norton-block restart                Block Norton (OEM Gate), then restart GCC
 gcc-norton-block help                   Full help
 ```
 
-`<block>` is `norton` (OEM Gate), `fake` (Norton Fake Version), or `chrome` (Google Chrome Fake Version). The blocks are independent, so several can be
-active at the same time. Norton via OEM Gate is the default. Examples:
+`<block>` names the product and the technique: `norton-oem` (Norton OEM Gate, the default),
+`norton-fake` (Norton Fake Version), or `chrome-fake` (Google Chrome Fake Version).
+Shorter spellings still work (`norton`, `oem`, `fake`, `chrome`). The blocks are
+independent, so several can be active at the same time. Examples:
 
 ```powershell
-gcc-norton-block enable fake          # Norton via Fake Version
-gcc-norton-block enable fake -Restart # same, plus restart GCC fresh
-gcc-norton-block enable chrome        # Google Chrome via Fake Version
-gcc-norton-block disable oem          # turn off only the OEM Gate
-gcc-norton-block status fake          # is Fake Version active?
-gcc-norton-block unblock              # turn everything off again
+gcc-norton-block enable norton-fake           # Norton via Fake Version
+gcc-norton-block enable norton-fake -Restart  # same, plus restart GCC fresh
+gcc-norton-block enable chrome-fake           # Google Chrome via Fake Version
+gcc-norton-block disable norton-oem           # turn off the Norton OEM Gate
+gcc-norton-block status norton-fake           # is Fake Version active?
+gcc-norton-block unblock                      # turn everything off again
 ```
 
-Exit codes for scripts and automation: `0` ok, `1` requested method not active or
+Exit codes for scripts and automation: `0` ok, `1` requested block not active or
 a failure, `2` unknown command.
 
 You can run this through remote execution as well like so:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) enable fake
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) enable norton-fake
 ```
 
-## How each method works
+## How each block works
 
 ### Norton: OEM Gate (default)
 
@@ -143,7 +147,7 @@ Use Fake Version on older GCC builds that may not have the OEM gate check.
 
 ### Google Chrome: Fake Version
 
-Sets `DisplayVersion` to the string `"99.9"` under `Uninstall\Google Chrome` in both registry views, with the same guards as the Norton Fake Version block: a view whose existing key has a `DisplayName` or other values is left untouched, and disable only deletes a key containing nothing but our fake value.
+Sets `DisplayVersion` to the string `"99.9"` under `Uninstall\Google Chrome` in both registry views, with the same guards as the Norton Fake Version block: a view whose existing key has a `DisplayName` or other values is left untouched, and disable only deletes a key containing nothing but our fake value. A real Chrome installation therefore keeps its genuine uninstall entry: the guard skips that view entirely, so nothing about an installed Chrome is modified or deleted.
 
 GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which already suppresses the offer whenever Chrome is installed. On machines without Chrome, this fake version makes GCC treat Chrome as already installed at a newer version and stops the Available Updates offer. Like the Norton Fake Version block, a Google Chrome row may still appear in GCC's up-to-date info list, shown as version 99.9.
 
@@ -151,16 +155,16 @@ GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which
 
 ### Where things are stored
 
-The only persistent changes this tool makes are the three registry methods:
+The only persistent changes this tool makes are the three registry blocks:
 
 - Norton (OEM Gate): `HKLM\SOFTWARE\Norton\oem-suite` value `success` = DWORD `1`, in both views (`SOFTWARE\...` and `SOFTWARE\WOW6432Node\...`).
 - Norton (Fake Version): `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360` value `DisplayVersion` = string `"99.9"`, in both views.
 - Google Chrome (Fake Version): `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Google Chrome` value `DisplayVersion` = string `"99.9"`, in both views (guarded per view, see above).
 
 
-### Undo the methods
+### Undo the blocks
 
-Launch the tool, then disable all methods. Or run this one line, which disables all methods without downloading the script first (it asks for UAC):
+Launch the tool, then disable all blocks. Or run this one line, which disables all blocks without downloading the script first (it asks for UAC):
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) unblock
@@ -228,9 +232,9 @@ Norton Fake Version enable refuses to overwrite a `Norton 360` key that already 
 
 ## Caveat
 
-Both methods rely on current vendor code paths in `MB_Update_Lib.dll` /
+All three blocks rely on current vendor code paths in `MB_Update_Lib.dll` /
 `GBT_MB_Update.dll`. GCC libraries self-update, so after a GCC library update,
-rerun `status` and a fresh check. The registry methods survive catalog
+rerun `status` and a fresh check. The registry blocks survive catalog
 re-downloads because they live in the registry, not in the catalog.
 
 ## Credits
