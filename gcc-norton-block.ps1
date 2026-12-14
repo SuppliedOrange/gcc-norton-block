@@ -58,7 +58,7 @@
       irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1 | iex
 
     Run a named command the same way, without a file:
-      & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) enable fake
+      & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) enable norton-fake
 
     If GCC is already running when a method is applied, it may keep showing
     the Norton row from the update list it fetched at startup, plus its saved
@@ -437,7 +437,7 @@ function Invoke-ElevatedCommand {
     if (Test-RunningWithoutFile) {
 
         $innerCommand = (
-            '$downloadedScript = [Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData(' + (ConvertTo-SingleQuotedLiteral -Value $script:RawScriptUrl) + ')); ' +
+            '$downloadedScript = [Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData(' + (ConvertTo-SingleQuotedLiteral -Value $script:RawScriptUrl) + ')).TrimStart([char]0xFEFF); ' +
             '; & ([scriptblock]::Create([string]$downloadedScript)) ' + (ConvertTo-SingleQuotedLiteral -Value $Action) +
             ' -Method ' + (ConvertTo-SingleQuotedLiteral -Value $Method) +
             ' -TranscriptPath ' + (ConvertTo-SingleQuotedLiteral -Value $logFilePath)
@@ -542,7 +542,7 @@ function Invoke-ElevatedMenuSession {
     if (Test-RunningWithoutFile) {
 
         $innerCommand = (
-            '$downloadedScript = [Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData(' + (ConvertTo-SingleQuotedLiteral -Value $script:RawScriptUrl) + ')); ' +
+            '$downloadedScript = [Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData(' + (ConvertTo-SingleQuotedLiteral -Value $script:RawScriptUrl) + ')).TrimStart([char]0xFEFF); ' +
             '; & ([scriptblock]::Create([string]$downloadedScript)) menu'
         )
 
