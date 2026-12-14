@@ -4,18 +4,20 @@
 
 .DESCRIPTION
     Command line tool with one job: hide the Norton and Google Chrome offers
-    from GIGABYTE Control Center (GCC) Available Updates. Three methods are
-    provided. Each can be enabled, disabled, and checked on its own, and
-    several can be active at the same time. Method 1 (OEM Gate) is the default.
+    from GIGABYTE Control Center (GCC) Available Updates. There are three
+    blocks: Norton via Gigabyte's OEM Gate (the default), Norton via the
+    community Fake Version trick, and Google Chrome via the same Fake Version
+    trick. Each can be enabled, disabled, and checked on its own, and several
+    can be active at the same time.
 
-    Method 1 - OEM Gate (default):
+    Norton - OEM Gate (default):
       Sets HKLM\SOFTWARE\Norton\oem-suite success = 1 (REG_DWORD) in both
       registry views. Gigabyte's own CheckNortonOemSupport() in
       MB_Update_Lib.dll suppresses the Norton offer when this equals 1.
       No phantom "installed app" entry is left behind, and Norton is also
       absent from GCC's up-to-date info list.
 
-    Method 2 - Fake Version (community method):
+    Norton - Fake Version (community method):
       Sets HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360
       DisplayVersion = "99.9" (string) in both registry views. GCC then treats
       Norton as already installed at a newer version and does not offer it.
@@ -24,27 +26,29 @@
       other data (a real Norton installation). Useful on older GCC versions
       that may not have the OEM gate check.
 
-    Method 3 - Google Chrome:
+    Google Chrome - Fake Version:
       Sets DisplayVersion = "99.9" (string) under Uninstall\Google Chrome in
       both registry views, each write guarded so a real Chrome entry in that
       view is never overwritten. GCC already suppresses its Chrome offer
       whenever Chrome is installed (through Google's gcapi_dll check), so
       this only matters on machines without Chrome, where it stops GCC from
       offering the Chrome stub installer. GCC's up-to-date info list may
-      still show a Google Chrome row at version 99.9, like Method 2.
+      still show a Google Chrome row at version 99.9, like the Norton block.
 
     Usage:
-      gcc-norton-block                         Menu (interactive terminal) or block OEM (non-interactive)
-      gcc-norton-block block                   Enable the OEM Gate method (default)
-      gcc-norton-block block -Restart          Enable, then restart GCC with a fresh check
-      gcc-norton-block enable <method>         Enable oem, fake, or chrome
-      gcc-norton-block disable <method>        Disable oem, fake, or chrome
-      gcc-norton-block unblock                 Disable all methods
-      gcc-norton-block status [method]         Show method state (no admin needed)
-      gcc-norton-block restart                 Enable OEM, then restart GCC
+      gcc-norton-block                         Menu (interactive terminal) or block Norton via OEM Gate (non-interactive)
+      gcc-norton-block block                   Block Norton via the OEM Gate (default)
+      gcc-norton-block block -Restart          Block, then restart GCC with a fresh check
+      gcc-norton-block enable <block>          Enable norton, fake, or chrome
+      gcc-norton-block disable <block>         Disable norton, fake, or chrome
+      gcc-norton-block unblock                 Disable all blocks
+      gcc-norton-block status [block]          Show block state (no admin needed)
+      gcc-norton-block restart                 Block Norton via OEM Gate, then restart GCC
       gcc-norton-block help                    Show full help
 
-      <method> is one of: oem, fake, chrome (aliases: gate, version)
+      <block> is one of: norton (OEM Gate), fake (Norton Fake Version),
+      chrome (Google Chrome Fake Version). Aliases: oem/gate for norton,
+      version for fake, google for chrome.
 
     Run without downloading anything (opens the menu in a terminal):
       irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1 | iex
@@ -169,9 +173,9 @@ $script:RegistryViews = @(
     [Microsoft.Win32.RegistryView]::Registry32
 )
 $script:MethodDisplayNames = @{
-    OemGate      = 'OEM Gate'
-    FakeVersion  = 'Fake Version'
-    GoogleChrome = 'Google Chrome'
+    OemGate      = 'Norton (OEM Gate)'
+    FakeVersion  = 'Norton (Fake Version)'
+    GoogleChrome = 'Google Chrome (Fake Version)'
 }
 
 # Canonical download URL, used when this script runs without a file (irm | iex)
@@ -298,14 +302,14 @@ function Show-Usage {
     }
 
     Write-Host 'Usage:'
-    Write-Host '  gcc-norton-block                         Menu, or block OEM when non-interactive'
-    Write-Host '  gcc-norton-block block [-Restart]        Enable the OEM Gate method'
-    Write-Host '  gcc-norton-block enable <oem|fake|chrome> Enable a method'
-    Write-Host '  gcc-norton-block disable <oem|fake|chrome> Disable a method'
-    Write-Host '  gcc-norton-block unblock                 Disable all methods'
-    Write-Host '  gcc-norton-block status [method]         Show method state (no admin needed)'
-    Write-Host '  gcc-norton-block restart                 Enable OEM, then restart GCC'
-    Write-Host '  gcc-norton-block help                    Show full help'
+    Write-Host '  gcc-norton-block                          Menu, or block Norton (OEM Gate) when non-interactive'
+    Write-Host '  gcc-norton-block block [-Restart]         Block Norton via the OEM Gate'
+    Write-Host '  gcc-norton-block enable <block>           Enable norton, fake, or chrome'
+    Write-Host '  gcc-norton-block disable <block>          Disable norton, fake, or chrome'
+    Write-Host '  gcc-norton-block unblock                  Disable all blocks'
+    Write-Host '  gcc-norton-block status [block]           Show block state (no admin needed)'
+    Write-Host '  gcc-norton-block restart                  Block Norton (OEM Gate), then restart GCC'
+    Write-Host '  gcc-norton-block help                     Show full help'
     Write-Host ''
     Write-Host 'Run "Get-Help .\gcc-norton-block.ps1 -Full" for details and examples.'
 }
@@ -1739,21 +1743,20 @@ function Show-InteractiveMenu {
 
         Write-Host '============================================================'
         Write-Host '  GCC Norton Block'
-        Write-Host '  Hide the Norton offer in GIGABYTE Control Center'
+        Write-Host '  Hide Norton and Chrome offers in GIGABYTE Control Center'
         Write-Host '============================================================'
         Write-Host ''
-        Write-Host "  Method 1 - OEM Gate (default) ........ $oemGateDisplayState"
-        Write-Host "  Method 2 - Fake Version .............. $fakeVersionDisplayState"
-        Write-Host "  Method 3 - Google Chrome ............. $googleChromeDisplayState"
+        Write-Host ("  {0} {1}" -f 'Norton (OEM Gate)'.PadRight(30, '.'), $oemGateDisplayState)
+        Write-Host ("  {0} {1}" -f 'Norton (Fake Version)'.PadRight(30, '.'), $fakeVersionDisplayState)
+        Write-Host ("  {0} {1}" -f 'Google Chrome (Fake Version)'.PadRight(30, '.'), $googleChromeDisplayState)
         Write-Host ''
-        Write-Host '  [1] Enable Method 1 - OEM Gate'
-        Write-Host '  [2] Disable Method 1 - OEM Gate'
-        Write-Host '  [3] Enable Method 2 - Fake Version'
-        Write-Host '  [4] Disable Method 2 - Fake Version'
-        Write-Host '  [5] Enable Method 3 - Google Chrome'
-        Write-Host '  [6] Disable Method 3 - Google Chrome'
-        Write-Host '  [7] Restart GIGABYTE Control Center (clear saved list)'
-        Write-Host '  [8] Status Details'
+        Write-Host '  [1] Block Norton with OEM Gate (default)'
+        Write-Host '  [2] Block Norton with Fake Version'
+        Write-Host '  [3] Unblock Norton'
+        Write-Host '  [4] Block Google Chrome with Fake Version'
+        Write-Host '  [5] Unblock Google Chrome'
+        Write-Host '  [6] Restart GIGABYTE Control Center (fresh check)'
+        Write-Host '  [7] Details'
         Write-Host '  [0] Exit'
         Write-Host ''
 
@@ -1778,24 +1781,21 @@ function Show-InteractiveMenu {
             Invoke-MenuGateAction -MenuAction 'enable' -MethodName 'OemGate' -InstallPath $InstallPath
         }
         elseif ($normalizedChoice -eq '2') {
-            Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'OemGate' -InstallPath $InstallPath
-        }
-        elseif ($normalizedChoice -eq '3') {
             Invoke-MenuGateAction -MenuAction 'enable' -MethodName 'FakeVersion' -InstallPath $InstallPath
         }
-        elseif ($normalizedChoice -eq '4') {
-            Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'FakeVersion' -InstallPath $InstallPath
+        elseif ($normalizedChoice -eq '3') {
+            Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'Both' -InstallPath $InstallPath
         }
-        elseif ($normalizedChoice -eq '5') {
+        elseif ($normalizedChoice -eq '4') {
             Invoke-MenuGateAction -MenuAction 'enable' -MethodName 'GoogleChrome' -InstallPath $InstallPath
         }
-        elseif ($normalizedChoice -eq '6') {
+        elseif ($normalizedChoice -eq '5') {
             Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'GoogleChrome' -InstallPath $InstallPath
         }
-        elseif ($normalizedChoice -eq '7') {
+        elseif ($normalizedChoice -eq '6') {
             Invoke-MenuGateAction -MenuAction 'restart-only' -MethodName 'OemGate' -InstallPath $InstallPath
         }
-        elseif ($normalizedChoice -eq '8') {
+        elseif ($normalizedChoice -eq '7') {
 
             $null = Show-MethodStatus -MethodName 'Both' -InstallPath $InstallPath
         }
@@ -1825,7 +1825,7 @@ $methodFromSecondAction = $null
 if ($normalizedSecondAction -in @('restart', 'clearcache', 'clear-cache')) {
     $restartGigabyteControlCenter = $true
 }
-elseif ($normalizedSecondAction -in @('oem', 'oemgate', 'oem-gate', 'gate')) {
+elseif ($normalizedSecondAction -in @('oem', 'oemgate', 'oem-gate', 'gate', 'norton')) {
     $secondActionWasMethod = $true
     $methodFromSecondAction = 'OemGate'
 }

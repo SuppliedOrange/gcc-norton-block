@@ -30,8 +30,9 @@ Install `gcc-norton-block.ps1` and run it. Grant admin access through UAC.
 
 You may enable/disable blocking methods. 
 
-+ Method 1 fully removes GCC from recommending Norton updates to you at all. 
-+ Method 2 sets Norton version to 99.9 so it'll assume it's always up to date.
++ Norton via **OEM Gate** fully removes GCC from recommending Norton updates to you at all.
++ Norton via **Fake Version** sets Norton version to 99.9 so it'll assume it's always up to date.
++ Google Chrome via **Fake Version** does the same trick for Chrome (5733), which GCC only offers when Chrome is not already installed.
 
 You may see this menu, type the appropriate number to activate that menu command.
 
@@ -41,18 +42,17 @@ You may see this menu, type the appropriate number to activate that menu command
   Hide the Norton offer in GIGABYTE Control Center
 ============================================================
 
-  Method 1 - OEM Gate (default) ........ ACTIVE
-  Method 2 - Fake Version .............. inactive
-  Method 3 - Google Chrome ............. inactive
+  Norton (OEM Gate)............. ACTIVE
+  Norton (Fake Version)......... inactive
+  Google Chrome (Fake Version).. inactive
 
-  [1] Enable Method 1 - OEM Gate
-  [2] Disable Method 1 - OEM Gate
-  [3] Enable Method 2 - Fake Version
-  [4] Disable Method 2 - Fake Version
-  [5] Enable Method 3 - Google Chrome
-  [6] Disable Method 3 - Google Chrome
-  [7] Restart GIGABYTE Control Center (clear saved list)
-  [8] Status Details
+  [1] Block Norton with OEM Gate (default)
+  [2] Block Norton with Fake Version
+  [3] Unblock Norton
+  [4] Block Google Chrome with Fake Version
+  [5] Unblock Google Chrome
+  [6] Restart GIGABYTE Control Center (fresh check)
+  [7] Details
   [0] Exit
 ```
 
@@ -79,21 +79,21 @@ See this stackoverflow post for more information: https://stackoverflow.com/ques
 ```text
 gcc-norton-block                        Menu, or block OEM Gate when non-interactive
 gcc-norton-block block [-Restart]       Enable the OEM Gate method
-gcc-norton-block enable <method>        Enable oem, fake, or chrome
-gcc-norton-block disable <method>       Disable oem, fake, or chrome
-gcc-norton-block unblock                Disable all methods
-gcc-norton-block status [method]        Show state, no admin needed (alias: verify)
+gcc-norton-block enable <block>         Enable norton, fake, or chrome
+gcc-norton-block disable <block>        Disable norton, fake, or chrome
+gcc-norton-block unblock                Disable all blocks
+gcc-norton-block status [block]         Show block state, no admin needed (alias: verify)
 gcc-norton-block restart                Enable OEM, then restart GCC
 gcc-norton-block help                   Full help
 ```
 
-`<method>` is `oem`, `fake`, or `chrome`. The methods are independent, so several can be
-active at the same time. Method 1 (OEM Gate) is the default. Examples:
+`<block>` is `norton` (OEM Gate), `fake` (Norton Fake Version), or `chrome` (Google Chrome Fake Version). The blocks are independent, so several can be
+active at the same time. Norton via OEM Gate is the default. Examples:
 
 ```powershell
-gcc-norton-block enable fake          # Method 2 (Fake Version)
+gcc-norton-block enable fake          # Norton via Fake Version
 gcc-norton-block enable fake -Restart # same, plus restart GCC fresh
-gcc-norton-block enable chrome        # Method 3 (Google Chrome)
+gcc-norton-block enable chrome        # Google Chrome via Fake Version
 gcc-norton-block disable oem          # turn off only the OEM Gate
 gcc-norton-block status fake          # is Fake Version active?
 gcc-norton-block unblock              # turn everything off again
@@ -110,7 +110,7 @@ You can run this through remote execution as well like so:
 
 ## How each method works
 
-### 1. OEM Gate (default)
+### Norton: OEM Gate (default)
 
 Sets `HKLM\SOFTWARE\Norton\oem-suite` value `success` to integer `1`
 (`REG_DWORD`) in both the 64-bit and 32-bit registry views.
@@ -125,7 +125,7 @@ up-to-date info list either. No phantom "installed app" is left behind.
 The value must be an integer. The vendor code casts it directly to `int`, so a
 string `"1"` fails the cast, is caught, and returns 0.
 
-### 2. Fake Version
+### Norton: Fake Version
 
 Sets `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360`
 value `DisplayVersion` to the string `"99.9"` in both views. `Package.csv` for
@@ -141,11 +141,11 @@ our `DisplayVersion = "99.9"` value, and its enable path refuses to overwrite a
 
 Use Fake Version on older GCC builds that may not have the OEM gate check.
 
-### 3. Google Chrome
+### Google Chrome: Fake Version
 
-Sets `DisplayVersion` to the string `"99.9"` under `Uninstall\Google Chrome` in both registry views, with the same guards as Method 2: a view whose existing key has a `DisplayName` or other values is left untouched, and disable only deletes a key containing nothing but our fake value.
+Sets `DisplayVersion` to the string `"99.9"` under `Uninstall\Google Chrome` in both registry views, with the same guards as the Norton Fake Version block: a view whose existing key has a `DisplayName` or other values is left untouched, and disable only deletes a key containing nothing but our fake value.
 
-GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which already suppresses the offer whenever Chrome is installed. On machines without Chrome, this fake version makes GCC treat Chrome as already installed at a newer version and stops the Available Updates offer. Like Method 2, a Google Chrome row may still appear in GCC's up-to-date info list, shown as version 99.9.
+GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which already suppresses the offer whenever Chrome is installed. On machines without Chrome, this fake version makes GCC treat Chrome as already installed at a newer version and stops the Available Updates offer. Like the Norton Fake Version block, a Google Chrome row may still appear in GCC's up-to-date info list, shown as version 99.9.
 
 ## Recovery
 
@@ -153,9 +153,9 @@ GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which
 
 The only persistent changes this tool makes are the three registry methods:
 
-- Method 1: `HKLM\SOFTWARE\Norton\oem-suite` value `success` = DWORD `1`, in both views (`SOFTWARE\...` and `SOFTWARE\WOW6432Node\...`).
-- Method 2: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360` value `DisplayVersion` = string `"99.9"`, in both views.
-- Method 3: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Google Chrome` value `DisplayVersion` = string `"99.9"`, in both views (guarded per view, see above).
+- Norton (OEM Gate): `HKLM\SOFTWARE\Norton\oem-suite` value `success` = DWORD `1`, in both views (`SOFTWARE\...` and `SOFTWARE\WOW6432Node\...`).
+- Norton (Fake Version): `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360` value `DisplayVersion` = string `"99.9"`, in both views.
+- Google Chrome (Fake Version): `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Google Chrome` value `DisplayVersion` = string `"99.9"`, in both views (guarded per view, see above).
 
 
 ### Undo the methods
@@ -166,7 +166,7 @@ Launch the tool, then disable all methods. Or run this one line, which disables 
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) unblock
 ```
 
-Method 2 disable only deletes the fake `Norton 360` key when it contains nothing but our `DisplayVersion = "99.9"` value. If it contains anything else, the tool leaves it untouched and warns you, because that key may belong to a real Norton installation. Match that caution if you delete keys by hand with `reg delete`: check with `reg query` first, in both views.
+Norton Fake Version disable only deletes the fake `Norton 360` key when it contains nothing but our `DisplayVersion = "99.9"` value. If it contains anything else, the tool leaves it untouched and warns you, because that key may belong to a real Norton installation. Match that caution if you delete keys by hand with `reg delete`: check with `reg query` first, in both views.
 
 After undoing, restart GCC so it runs a fresh check. Norton can then reappear, which is the expected proof that undo worked.
 
@@ -199,7 +199,7 @@ Registry writes are small and idempotent, so a killed run cannot half-write a va
 
 ### If real Norton gets installed later
 
-Method 2 enable refuses to overwrite a `Norton 360` key that already has a `DisplayName`, and Method 2 disable refuses to delete a key holding anything beyond the fake value. Method 1 uses the separate `oem-suite` key, which a real OEM Norton suite may also write. Before disabling anything on a machine with a real Norton installation, inspect both registry locations above with `reg query` and only remove values you recognize as this tool's (DWORD `1` for `success`, string `"99.9"` for `DisplayVersion`).
+Norton Fake Version enable refuses to overwrite a `Norton 360` key that already has a `DisplayName`, and its disable refuses to delete a key holding anything beyond the fake value. Norton OEM Gate uses the separate `oem-suite` key, which a real OEM Norton suite may also write. Before disabling anything on a machine with a real Norton installation, inspect both registry locations above with `reg query` and only remove values you recognize as this tool's (DWORD `1` for `success`, string `"99.9"` for `DisplayVersion`).
 
 ## How the offer works
 
@@ -235,7 +235,7 @@ re-downloads because they live in the registry, not in the catalog.
 
 ## Credits
 
-The Fake Version method (Method 2) and the problem itself were documented by the
+The Fake Version block (both Norton and Google Chrome) and the problem itself were documented by the
 r/gigabyte community:
 
 - ["How to stop app center and GCC from trying to install Norton" (2022)](https://www.reddit.com/r/gigabyte/comments/zm1wn4/how_to_stop_app_center_and_gcc_from_trying_to/): original thread, catalog-edit and registry approaches.
@@ -244,5 +244,5 @@ r/gigabyte community:
 - ["How to remove Norton Internet Security(NIS) from Gigabyte Control Center - updated method 09/25"](https://www.reddit.com/r/gigabyte/comments/1nikkis/how_to_remove_norton_internet_securitynis_from/): updated confirmation of the same registry method.
 - [`02e_GCC_Norton_Fix.ps1` in FWC-9696/Debloat-Windows](https://github.com/FWC-9696/Debloat-Windows/blob/master/scripts/02e_GCC_Norton_Fix.ps1): prior scripted form of the Fake Version method.
 
-The OEM Gate method (Method 1) was found by decompiling the shipped `MB_Update_Lib.dll` and
+The Norton OEM Gate block was found by decompiling the shipped `MB_Update_Lib.dll` and
 `GBT_MB_Update.dll` from GIGABYTE Control Center 26.11.
