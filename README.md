@@ -43,13 +43,16 @@ You may see this menu, type the appropriate number to activate that menu command
 
   Method 1 - OEM Gate (default) ........ ACTIVE
   Method 2 - Fake Version .............. inactive
+  Method 3 - Google Chrome ............. inactive
 
   [1] Enable Method 1 - OEM Gate
   [2] Disable Method 1 - OEM Gate
   [3] Enable Method 2 - Fake Version
   [4] Disable Method 2 - Fake Version
-  [5] Restart GIGABYTE Control Center (clear saved list)
-  [6] Status Details
+  [5] Enable Method 3 - Google Chrome
+  [6] Disable Method 3 - Google Chrome
+  [7] Restart GIGABYTE Control Center (clear saved list)
+  [8] Status Details
   [0] Exit
 ```
 
@@ -76,20 +79,21 @@ See this stackoverflow post for more information: https://stackoverflow.com/ques
 ```text
 gcc-norton-block                        Menu, or block OEM Gate when non-interactive
 gcc-norton-block block [-Restart]       Enable the OEM Gate method
-gcc-norton-block enable <method>        Enable oem or fake
-gcc-norton-block disable <method>       Disable oem or fake
-gcc-norton-block unblock                Disable both methods
+gcc-norton-block enable <method>        Enable oem, fake, or chrome
+gcc-norton-block disable <method>       Disable oem, fake, or chrome
+gcc-norton-block unblock                Disable all methods
 gcc-norton-block status [method]        Show state, no admin needed (alias: verify)
 gcc-norton-block restart                Enable OEM, then restart GCC
 gcc-norton-block help                   Full help
 ```
 
-`<method>` is `oem` or `fake`. The methods are independent, so both can be
+`<method>` is `oem`, `fake`, or `chrome`. The methods are independent, so several can be
 active at the same time. Method 1 (OEM Gate) is the default. Examples:
 
 ```powershell
 gcc-norton-block enable fake          # Method 2 (Fake Version)
 gcc-norton-block enable fake -Restart # same, plus restart GCC fresh
+gcc-norton-block enable chrome        # Method 3 (Google Chrome)
 gcc-norton-block disable oem          # turn off only the OEM Gate
 gcc-norton-block status fake          # is Fake Version active?
 gcc-norton-block unblock              # turn everything off again
@@ -137,19 +141,26 @@ our `DisplayVersion = "99.9"` value, and its enable path refuses to overwrite a
 
 Use Fake Version on older GCC builds that may not have the OEM gate check.
 
+### 3. Google Chrome
+
+Sets `DisplayVersion` to the string `"99.9"` under `Uninstall\Google Chrome` in both registry views, with the same guards as Method 2: a view whose existing key has a `DisplayName` or other values is left untouched, and disable only deletes a key containing nothing but our fake value.
+
+GCC only offers Chrome (DriverID 5733) when its Google gcapi check passes, which already suppresses the offer whenever Chrome is installed. On machines without Chrome, this fake version makes GCC treat Chrome as already installed at a newer version and stops the Available Updates offer. Like Method 2, a Google Chrome row may still appear in GCC's up-to-date info list, shown as version 99.9.
+
 ## Recovery
 
 ### Where things are stored
 
-The only persistent changes this tool makes are the two registry methods:
+The only persistent changes this tool makes are the three registry methods:
 
 - Method 1: `HKLM\SOFTWARE\Norton\oem-suite` value `success` = DWORD `1`, in both views (`SOFTWARE\...` and `SOFTWARE\WOW6432Node\...`).
 - Method 2: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360` value `DisplayVersion` = string `"99.9"`, in both views.
+- Method 3: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Google Chrome` value `DisplayVersion` = string `"99.9"`, in both views (guarded per view, see above).
 
 
 ### Undo the methods
 
-Launch the tool, then disable both methods. Or run this one line, which disables both methods without downloading the script first (it asks for UAC):
+Launch the tool, then disable all methods. Or run this one line, which disables all methods without downloading the script first (it asks for UAC):
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1))) unblock

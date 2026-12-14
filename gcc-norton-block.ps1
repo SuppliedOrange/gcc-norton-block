@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Blocks the "Norton Internet Security (NIS)" offer in GIGABYTE Control Center.
+    Blocks the Norton and Google Chrome offers in GIGABYTE Control Center.
 
 .DESCRIPTION
-    Command line tool with one job: hide the Norton offer from GIGABYTE
-    Control Center (GCC) Available Updates. Two methods are provided. Each
-    can be enabled, disabled, and checked on its own, and both can be active
-    at the same time. Method 1 (OEM Gate) is the default.
+    Command line tool with one job: hide the Norton and Google Chrome offers
+    from GIGABYTE Control Center (GCC) Available Updates. Three methods are
+    provided. Each can be enabled, disabled, and checked on its own, and
+    several can be active at the same time. Method 1 (OEM Gate) is the default.
 
     Method 1 - OEM Gate (default):
       Sets HKLM\SOFTWARE\Norton\oem-suite success = 1 (REG_DWORD) in both
@@ -24,18 +24,27 @@
       other data (a real Norton installation). Useful on older GCC versions
       that may not have the OEM gate check.
 
+    Method 3 - Google Chrome:
+      Sets DisplayVersion = "99.9" (string) under Uninstall\Google Chrome in
+      both registry views, each write guarded so a real Chrome entry in that
+      view is never overwritten. GCC already suppresses its Chrome offer
+      whenever Chrome is installed (through Google's gcapi_dll check), so
+      this only matters on machines without Chrome, where it stops GCC from
+      offering the Chrome stub installer. GCC's up-to-date info list may
+      still show a Google Chrome row at version 99.9, like Method 2.
+
     Usage:
       gcc-norton-block                         Menu (interactive terminal) or block OEM (non-interactive)
       gcc-norton-block block                   Enable the OEM Gate method (default)
       gcc-norton-block block -Restart          Enable, then restart GCC with a fresh check
-      gcc-norton-block enable <method>         Enable oem or fake
-      gcc-norton-block disable <method>        Disable oem or fake
-      gcc-norton-block unblock                 Disable both methods
+      gcc-norton-block enable <method>         Enable oem, fake, or chrome
+      gcc-norton-block disable <method>        Disable oem, fake, or chrome
+      gcc-norton-block unblock                 Disable all methods
       gcc-norton-block status [method]         Show method state (no admin needed)
       gcc-norton-block restart                 Enable OEM, then restart GCC
       gcc-norton-block help                    Show full help
 
-      <method> is one of: oem, fake (aliases: gate for oem, version for fake)
+      <method> is one of: oem, fake, chrome (aliases: gate, version)
 
     Run without downloading anything (opens the menu in a terminal):
       irm https://raw.githubusercontent.com/SuppliedOrange/gcc-norton-block/main/gcc-norton-block.ps1 | iex
@@ -46,7 +55,7 @@
     If GCC is already running when a method is applied, it may keep showing
     the Norton row from the update list it fetched at startup, plus its saved
     copy in GCCUpdate.txt. Use -Restart (the "restart" command, or menu
-    option 5) in that case: GCC is stopped, GCCUpdate.txt is moved aside to
+    option 7) in that case: GCC is stopped, GCCUpdate.txt is moved aside to
     a timestamped .bak file, and GCC starts again and runs a fresh check.
 
     Neither method blocks gigabyte.com, edits the downloaded driver catalogs,
@@ -61,12 +70,12 @@
     non-interactive run defaults to "block".
 
 .PARAMETER SecondAction
-    Optional method word (oem, fake, both) or "--restart" after the command,
+    Optional method word (oem, fake, chrome, both) or "--restart" after the command,
     for example: gcc-norton-block enable fake
 
 .PARAMETER Method
     Which method to enable, disable, or check: OemGate (default for enable),
-    FakeVersion, or Both (default for disable, unblock, and status).
+    FakeVersion, GoogleChrome, or Both (default for disable, unblock, and status).
 
 .PARAMETER Restart
     With enable/block: stop GCC if running, move GCCUpdate.txt aside, and
@@ -114,7 +123,7 @@
 .EXAMPLE
     .\gcc-norton-block.ps1 status
 
-    Shows both methods, both registry views, and whether the saved GCC
+    Shows all methods, both registry views, and whether the saved GCC
     update list still mentions Norton. No administrator rights needed.
 
 .NOTES
@@ -133,7 +142,7 @@ param(
     [Parameter(Position = 1)]
     [string]$SecondAction,
 
-    [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+    [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
     [string]$Method = 'OemGate',
 
     [switch]$Restart,
@@ -152,13 +161,17 @@ $script:OemSuiteValueName = 'success'
 $script:FakeVersionRegistryPath = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Norton 360'
 $script:FakeVersionValueName = 'DisplayVersion'
 $script:FakeVersionValue = '99.9'
+$script:GoogleChromeRegistryPath = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Google Chrome'
+$script:GoogleChromeValueName = 'DisplayVersion'
+$script:GoogleChromeValue = '99.9'
 $script:RegistryViews = @(
     [Microsoft.Win32.RegistryView]::Registry64,
     [Microsoft.Win32.RegistryView]::Registry32
 )
 $script:MethodDisplayNames = @{
-    OemGate     = 'OEM Gate'
-    FakeVersion = 'Fake Version'
+    OemGate      = 'OEM Gate'
+    FakeVersion  = 'Fake Version'
+    GoogleChrome = 'Google Chrome'
 }
 
 # Canonical download URL, used when this script runs without a file (irm | iex)
@@ -287,9 +300,9 @@ function Show-Usage {
     Write-Host 'Usage:'
     Write-Host '  gcc-norton-block                         Menu, or block OEM when non-interactive'
     Write-Host '  gcc-norton-block block [-Restart]        Enable the OEM Gate method'
-    Write-Host '  gcc-norton-block enable <oem|fake>       Enable a method'
-    Write-Host '  gcc-norton-block disable <oem|fake>      Disable a method'
-    Write-Host '  gcc-norton-block unblock                 Disable both methods'
+    Write-Host '  gcc-norton-block enable <oem|fake|chrome> Enable a method'
+    Write-Host '  gcc-norton-block disable <oem|fake|chrome> Disable a method'
+    Write-Host '  gcc-norton-block unblock                 Disable all methods'
     Write-Host '  gcc-norton-block status [method]         Show method state (no admin needed)'
     Write-Host '  gcc-norton-block restart                 Enable OEM, then restart GCC'
     Write-Host '  gcc-norton-block help                    Show full help'
@@ -398,7 +411,7 @@ function Invoke-ElevatedCommand {
         [Parameter(Mandatory = $true)]
         [string]$Action,
 
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$Method = 'OemGate',
 
         [switch]$RestartGigabyteControlCenter,
@@ -982,9 +995,203 @@ function Remove-FakeVersionForView {
 
 <#
 .SYNOPSIS
+    Reads the Google Chrome block state in one registry view.
+.PARAMETER RegistryView
+    Registry view to read, Registry64 or Registry32.
+.RETURNS
+    PSCustomObject with View, Exists, Value, ValueKind, ValueNames, IsActive.
+    IsActive is $true only when DisplayVersion is the string "99.9" and the
+    key has no DisplayName value, which distinguishes our fake entry from a
+    real Chrome installation entry in that view.
+.EXAMPLE
+    Get-GoogleChromeState
+#>
+function Get-GoogleChromeState {
+    param(
+        [Parameter(Mandatory = $true)]
+        [Microsoft.Win32.RegistryView]$RegistryView
+    )
+
+    $state = [pscustomobject]@{
+        View       = $RegistryView.ToString()
+        Exists     = $false
+        Value      = $null
+        ValueKind  = $null
+        ValueNames = @()
+        IsActive   = $false
+    }
+
+    $googleChromeKey = Open-RegistrySubKey -RegistryView $RegistryView -RegistryPath $script:GoogleChromeRegistryPath
+
+    if ($null -ne $googleChromeKey) {
+
+        try {
+
+            $state.Exists = $true
+            $state.ValueNames = @($googleChromeKey.GetValueNames())
+
+            if ($state.ValueNames -contains $script:GoogleChromeValueName) {
+
+                $state.Value = $googleChromeKey.GetValue($script:GoogleChromeValueName)
+                $state.ValueKind = $googleChromeKey.GetValueKind($script:GoogleChromeValueName).ToString()
+                $state.IsActive = (
+                    $state.Value -is [string] -and
+                    $state.Value -eq $script:GoogleChromeValue -and
+                    $state.ValueNames -notcontains 'DisplayName'
+                )
+            }
+        }
+        finally {
+
+            $googleChromeKey.Dispose()
+        }
+    }
+
+    return $state
+}
+
+<#
+.SYNOPSIS
+    Writes the fake Google Chrome DisplayVersion in one registry view.
+    Empirically, GCC's managed layer reads the WOW (Registry32) view for
+    DriverID 5733 in the shipped build, even though its catalog entry
+    declares Registry64, so this tool writes both views, each guarded the
+    same way: the write only happens when that view's key is absent, or
+    already contains nothing but our own DisplayVersion value. Any
+    pre-existing real entry in a view is left untouched. When Chrome is
+    installed, GCC already suppresses the offer itself through gcapi_dll,
+    so this entry is inert there.
+.PARAMETER RegistryView
+    Registry view to write, Registry64 or Registry32.
+.RETURNS
+    $true when the value was written, $false when skipped to protect an
+    existing entry in that view.
+.EXAMPLE
+    Set-GoogleChromeForView -RegistryView Registry64
+#>
+function Set-GoogleChromeForView {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [Parameter(Mandatory = $true)]
+        [Microsoft.Win32.RegistryView]$RegistryView
+    )
+
+    $targetDescription = "HKLM ($RegistryView)\$script:GoogleChromeRegistryPath\$script:GoogleChromeValueName = `"$script:GoogleChromeValue`" (REG_SZ)"
+    $existingState = Get-GoogleChromeState -RegistryView $RegistryView
+
+    if ($existingState.Exists) {
+
+        if ($existingState.ValueNames -contains 'DisplayName') {
+
+            Write-Warning "Skipped: the Google Chrome uninstall key already has a DisplayName in the $RegistryView view, so it looks like a real Chrome installation entry. Left untouched."
+            return $false
+        }
+
+        if ($existingState.ValueNames.Count -gt 1 -or ($existingState.ValueNames.Count -eq 1 -and $existingState.ValueNames[0] -ne $script:GoogleChromeValueName)) {
+
+            Write-Warning "Skipped: the Google Chrome uninstall key in the $RegistryView view already contains other values. Left untouched."
+            return $false
+        }
+
+        if ($existingState.ValueNames.Count -eq 1 -and $existingState.Value -ne $script:GoogleChromeValue) {
+
+            Write-Warning "Skipped: the Google Chrome uninstall key in the $RegistryView view already has DisplayVersion '$($existingState.Value)'. Left untouched."
+            return $false
+        }
+    }
+
+    if ($PSCmdlet.ShouldProcess($targetDescription, 'Set Google Chrome block')) {
+
+        $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $RegistryView)
+
+        try {
+
+            $googleChromeKey = $baseKey.CreateSubKey($script:GoogleChromeRegistryPath, $true)
+
+            try {
+
+                $googleChromeKey.SetValue($script:GoogleChromeValueName, $script:GoogleChromeValue, [Microsoft.Win32.RegistryValueKind]::String)
+            }
+            finally {
+
+                $googleChromeKey.Dispose()
+            }
+        }
+        finally {
+
+            $baseKey.Dispose()
+        }
+
+        Write-Host "Set $targetDescription"
+        return $true
+    }
+
+    return $false
+}
+
+<#
+.SYNOPSIS
+    Removes the fake Google Chrome key from one registry view, when it is ours.
+.PARAMETER RegistryView
+    Registry view to write, Registry64 or Registry32.
+.RETURNS
+    $true when the key was deleted, $false when absent or left untouched
+    because it contains data beyond our single DisplayVersion = "99.9" value.
+.EXAMPLE
+    Remove-GoogleChromeForView -RegistryView Registry32
+#>
+function Remove-GoogleChromeForView {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [Parameter(Mandatory = $true)]
+        [Microsoft.Win32.RegistryView]$RegistryView
+    )
+
+    $targetDescription = "HKLM ($RegistryView)\$script:GoogleChromeRegistryPath"
+    $existingState = Get-GoogleChromeState -RegistryView $RegistryView
+
+    if (-not $existingState.Exists) {
+
+        Write-Host "Already absent: $targetDescription"
+        return $false
+    }
+
+    $isOnlyOurValue = (
+        $existingState.ValueNames.Count -eq 1 -and
+        $existingState.ValueNames -contains $script:GoogleChromeValueName -and
+        $existingState.Value -eq $script:GoogleChromeValue
+    )
+
+    if (-not $isOnlyOurValue) {
+
+        Write-Warning "Left untouched: the Google Chrome uninstall key in the $RegistryView view contains other data, so it is not only the fake entry this tool created."
+        return $false
+    }
+
+    if ($PSCmdlet.ShouldProcess($targetDescription, 'Remove Google Chrome block')) {
+
+        $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $RegistryView)
+
+        try {
+
+            $baseKey.DeleteSubKeyTree($script:GoogleChromeRegistryPath, $false)
+            Write-Host "Removed $targetDescription"
+            return $true
+        }
+        finally {
+
+            $baseKey.Dispose()
+        }
+    }
+
+    return $false
+}
+
+<#
+.SYNOPSIS
     Reads the state of one method in both registry views.
 .PARAMETER MethodName
-    OemGate or FakeVersion.
+    OemGate, FakeVersion, or GoogleChrome.
 .RETURNS
     Array of per-view state objects, Registry64 first.
 .EXAMPLE
@@ -993,7 +1200,7 @@ function Remove-FakeVersionForView {
 function Get-MethodState {
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome')]
         [string]$MethodName
     )
 
@@ -1003,6 +1210,9 @@ function Get-MethodState {
 
         if ($MethodName -eq 'OemGate') {
             $states += Get-OemGateState -RegistryView $registryView
+        }
+        elseif ($MethodName -eq 'GoogleChrome') {
+            $states += Get-GoogleChromeState -RegistryView $registryView
         }
         else {
             $states += Get-FakeVersionState -RegistryView $registryView
@@ -1014,20 +1224,36 @@ function Get-MethodState {
 
 <#
 .SYNOPSIS
-    Tests whether a method is active in both registry views.
+    Tests whether a method is active. OEM Gate and Fake Version require
+    every view active. Google Chrome requires at least one view active,
+    because on a machine with Chrome installed the real entry occupies the
+    Registry32 view and the fake entry only exists in Registry64, while
+    GCC's already-suppressing gcapi check covers the installed case.
 .PARAMETER MethodName
-    OemGate or FakeVersion.
+    OemGate, FakeVersion, or GoogleChrome.
 .RETURNS
-    $true when every per-view state IsActive, otherwise $false.
+    $true when the method meets its active definition, otherwise $false.
 .EXAMPLE
     Test-MethodActive -MethodName 'FakeVersion'
 #>
 function Test-MethodActive {
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome')]
         [string]$MethodName
     )
+
+    if ($MethodName -eq 'GoogleChrome') {
+
+        foreach ($methodState in (Get-MethodState -MethodName $MethodName)) {
+
+            if ($methodState.IsActive) {
+                return $true
+            }
+        }
+
+        return $false
+    }
 
     foreach ($methodState in (Get-MethodState -MethodName $MethodName)) {
 
@@ -1052,12 +1278,12 @@ function Test-MethodActive {
 function Expand-MethodSelection {
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$MethodName
     )
 
     if ($MethodName -eq 'Both') {
-        return @('OemGate', 'FakeVersion')
+        return @('OemGate', 'FakeVersion', 'GoogleChrome')
     }
 
     return @($MethodName)
@@ -1067,7 +1293,7 @@ function Expand-MethodSelection {
 .SYNOPSIS
     Enables exactly one concrete method in both registry views.
 .PARAMETER MethodName
-    OemGate or FakeVersion.
+    OemGate, FakeVersion, or GoogleChrome.
 .RETURNS
     Nothing.
 .EXAMPLE
@@ -1077,7 +1303,7 @@ function Enable-SingleGateMethod {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome')]
         [string]$MethodName
     )
 
@@ -1089,6 +1315,9 @@ function Enable-SingleGateMethod {
         if ($MethodName -eq 'OemGate') {
             Set-OemGateForView -RegistryView $registryView
         }
+        elseif ($MethodName -eq 'GoogleChrome') {
+            $null = Set-GoogleChromeForView -RegistryView $registryView
+        }
         else {
             $null = Set-FakeVersionForView -RegistryView $registryView
         }
@@ -1099,7 +1328,7 @@ function Enable-SingleGateMethod {
 .SYNOPSIS
     Disables exactly one concrete method in both registry views.
 .PARAMETER MethodName
-    OemGate or FakeVersion.
+    OemGate, FakeVersion, or GoogleChrome.
 .RETURNS
     Nothing.
 .EXAMPLE
@@ -1109,7 +1338,7 @@ function Disable-SingleGateMethod {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome')]
         [string]$MethodName
     )
 
@@ -1121,6 +1350,9 @@ function Disable-SingleGateMethod {
         if ($MethodName -eq 'OemGate') {
             Remove-OemGateForView -RegistryView $registryView
         }
+        elseif ($MethodName -eq 'GoogleChrome') {
+            $null = Remove-GoogleChromeForView -RegistryView $registryView
+        }
         else {
             $null = Remove-FakeVersionForView -RegistryView $registryView
         }
@@ -1130,10 +1362,10 @@ function Disable-SingleGateMethod {
 <#
 .SYNOPSIS
     Enables a method selection in both registry views. Methods are
-    independent: enabling one method never touches the other, so both
-    methods can be active at the same time if the user enables both.
+    independent: enabling one method never touches the other, so several
+    methods can be active at the same time if the user enables them.
 .PARAMETER MethodName
-    OemGate, FakeVersion, or Both.
+    OemGate, FakeVersion, GoogleChrome, or Both.
 .RETURNS
     Nothing.
 .EXAMPLE
@@ -1143,7 +1375,7 @@ function Enable-GateMethod {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$MethodName
     )
 
@@ -1156,7 +1388,7 @@ function Enable-GateMethod {
 .SYNOPSIS
     Disables one method selection in both registry views.
 .PARAMETER MethodName
-    OemGate, FakeVersion, or Both. Both disables every method.
+    OemGate, FakeVersion, GoogleChrome, or Both. Both disables every method.
 .RETURNS
     Nothing.
 .EXAMPLE
@@ -1166,7 +1398,7 @@ function Disable-GateMethod {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$MethodName
     )
 
@@ -1190,7 +1422,7 @@ function Disable-GateMethod {
 function Show-MethodStatus {
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$MethodName,
 
         [Parameter(Mandatory = $true)]
@@ -1202,14 +1434,20 @@ function Show-MethodStatus {
     foreach ($concreteMethodName in (Expand-MethodSelection -MethodName $MethodName)) {
 
         $displayName = $script:MethodDisplayNames[$concreteMethodName]
-        $methodIsActive = $true
+        $methodIsActive = ($concreteMethodName -ne 'GoogleChrome')
 
         Write-Host ''
         Write-Host "$displayName :"
 
         foreach ($methodState in (Get-MethodState -MethodName $concreteMethodName)) {
 
-            if (-not $methodState.IsActive) {
+            if ($concreteMethodName -eq 'GoogleChrome') {
+
+                if ($methodState.IsActive) {
+                    $methodIsActive = $true
+                }
+            }
+            elseif (-not $methodState.IsActive) {
                 $methodIsActive = $false
             }
 
@@ -1220,12 +1458,24 @@ function Show-MethodStatus {
         }
 
         if ($methodIsActive) {
-            Write-Host "  => $displayName is ACTIVE in both views." -ForegroundColor Green
+
+            if ($concreteMethodName -eq 'GoogleChrome') {
+                Write-Host "  => $displayName is ACTIVE (fake entry present)." -ForegroundColor Green
+            }
+            else {
+                Write-Host "  => $displayName is ACTIVE in both views." -ForegroundColor Green
+            }
         }
         else {
 
             $allMethodsActive = $false
-            Write-Host "  => $displayName is NOT active in both views." -ForegroundColor Yellow
+
+            if ($concreteMethodName -eq 'GoogleChrome') {
+                Write-Host "  => $displayName is NOT active." -ForegroundColor Yellow
+            }
+            else {
+                Write-Host "  => $displayName is NOT active in both views." -ForegroundColor Yellow
+            }
         }
     }
 
@@ -1413,7 +1663,7 @@ function Invoke-MenuGateAction {
         [string]$MenuAction,
 
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OemGate', 'FakeVersion', 'Both')]
+        [ValidateSet('OemGate', 'FakeVersion', 'GoogleChrome', 'Both')]
         [string]$MethodName,
 
         [Parameter(Mandatory = $true)]
@@ -1485,6 +1735,7 @@ function Show-InteractiveMenu {
 
         $oemGateDisplayState = if (Test-MethodActive -MethodName 'OemGate') { 'ACTIVE' } else { 'inactive' }
         $fakeVersionDisplayState = if (Test-MethodActive -MethodName 'FakeVersion') { 'ACTIVE' } else { 'inactive' }
+        $googleChromeDisplayState = if (Test-MethodActive -MethodName 'GoogleChrome') { 'ACTIVE' } else { 'inactive' }
 
         Write-Host '============================================================'
         Write-Host '  GCC Norton Block'
@@ -1493,13 +1744,16 @@ function Show-InteractiveMenu {
         Write-Host ''
         Write-Host "  Method 1 - OEM Gate (default) ........ $oemGateDisplayState"
         Write-Host "  Method 2 - Fake Version .............. $fakeVersionDisplayState"
+        Write-Host "  Method 3 - Google Chrome ............. $googleChromeDisplayState"
         Write-Host ''
         Write-Host '  [1] Enable Method 1 - OEM Gate'
         Write-Host '  [2] Disable Method 1 - OEM Gate'
         Write-Host '  [3] Enable Method 2 - Fake Version'
         Write-Host '  [4] Disable Method 2 - Fake Version'
-        Write-Host '  [5] Restart GIGABYTE Control Center (clear saved list)'
-        Write-Host '  [6] Status Details'
+        Write-Host '  [5] Enable Method 3 - Google Chrome'
+        Write-Host '  [6] Disable Method 3 - Google Chrome'
+        Write-Host '  [7] Restart GIGABYTE Control Center (clear saved list)'
+        Write-Host '  [8] Status Details'
         Write-Host '  [0] Exit'
         Write-Host ''
 
@@ -1533,9 +1787,15 @@ function Show-InteractiveMenu {
             Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'FakeVersion' -InstallPath $InstallPath
         }
         elseif ($normalizedChoice -eq '5') {
-            Invoke-MenuGateAction -MenuAction 'restart-only' -MethodName 'OemGate' -InstallPath $InstallPath
+            Invoke-MenuGateAction -MenuAction 'enable' -MethodName 'GoogleChrome' -InstallPath $InstallPath
         }
         elseif ($normalizedChoice -eq '6') {
+            Invoke-MenuGateAction -MenuAction 'disable' -MethodName 'GoogleChrome' -InstallPath $InstallPath
+        }
+        elseif ($normalizedChoice -eq '7') {
+            Invoke-MenuGateAction -MenuAction 'restart-only' -MethodName 'OemGate' -InstallPath $InstallPath
+        }
+        elseif ($normalizedChoice -eq '8') {
 
             $null = Show-MethodStatus -MethodName 'Both' -InstallPath $InstallPath
         }
@@ -1572,6 +1832,10 @@ elseif ($normalizedSecondAction -in @('oem', 'oemgate', 'oem-gate', 'gate')) {
 elseif ($normalizedSecondAction -in @('fake', 'fakeversion', 'fake-version', 'version')) {
     $secondActionWasMethod = $true
     $methodFromSecondAction = 'FakeVersion'
+}
+elseif ($normalizedSecondAction -in @('chrome', 'googlechrome', 'google-chrome', 'google')) {
+    $secondActionWasMethod = $true
+    $methodFromSecondAction = 'GoogleChrome'
 }
 elseif ($normalizedSecondAction -in @('both', 'all')) {
     $secondActionWasMethod = $true
@@ -1689,7 +1953,7 @@ try {
     }
     elseif ($normalizedAction -eq 'status') {
 
-        Write-Host 'Norton block method state:'
+        Write-Host 'Block method state:'
         $allRequestedMethodsActive = Show-MethodStatus -MethodName $Method -InstallPath $installPath
 
         if (-not $allRequestedMethodsActive) {
