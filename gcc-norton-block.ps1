@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Blocks the Norton and Google Chrome offers in GIGABYTE Control Center.
 
